@@ -53,10 +53,11 @@ resource "aws_route_table" "public" {
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.this.id
 
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.this.id
-  }
+#esto no debería tener salida a internet porque es una red privada, pero lo dejo comentado por si acaso
+#  route {
+#    cidr_block = "0.0.0.0/0"
+#    gateway_id = aws_internet_gateway.this.id
+#  }
 
   tags = merge(var.tags, {
     Name = "${var.name}-private-rt"

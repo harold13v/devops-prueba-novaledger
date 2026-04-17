@@ -1,5 +1,14 @@
 server:
   global:
-    scrape_interval: 1s
-    evaluation_interval: 1s
-  retention: 2d
+    scrape_interval: 15s      #buen balance entre frescura y carga
+    evaluation_interval: 15s  #evaluar alertas cada 15s es más que suficiente
+  retention: 15d              #15 días por lo menos, para investigación de incidentes
+
+alertmanager:
+  enabled: true  #alertas activas
+
+kubeStateMetrics:
+  enabled: true  #metricas de estado de pods, deploys, etc
+
+nodeExporter:
+  enabled: true  #metricas de CPU, memoria y disco de los nodos

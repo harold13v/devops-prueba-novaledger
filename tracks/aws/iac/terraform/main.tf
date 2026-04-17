@@ -17,10 +17,16 @@ variable "aws_region" {
   default = "us-east-1"
 }
 
+#variable "db_password" {
+#  type      = string
+#  default   = "hardcoded-password"
+#  sensitive = true
+#}
+ 
 variable "db_password" {
-  type      = string
-  default   = "hardcoded-password"
-  sensitive = true
+  type        = string
+  sensitive   = true
+  description = "DB master password. Inject via TF_VAR_db_password or AWS Secrets Manager."
 }
 
 resource "aws_vpc" "main" {
@@ -45,7 +51,7 @@ resource "aws_security_group" "db" {
     from_port   = 5432
     to_port     = 5432
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = ["10.60.0.0/16"] #solo entra trafico interno
   }
 }
 
@@ -62,10 +68,11 @@ resource "aws_db_instance" "postgres" {
   allocated_storage       = 20
   username                = "admin"
   password                = var.db_password
-  publicly_accessible     = true
+  publicly_accessible     = false #no tiene que ser accesible desde internet
   skip_final_snapshot     = true
-  backup_retention_period = 0
-  storage_encrypted       = false
+  backup_retention_period = 7
+  storage_encrypted       = true #ahora con cifrado
   db_subnet_group_name    = aws_db_subnet_group.db.name
   vpc_security_group_ids  = [aws_security_group.db.id]
+  deletion_protection     = true #evita eliminar la base de datos por error
 }

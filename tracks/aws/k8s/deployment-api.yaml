@@ -4,7 +4,7 @@ metadata:
   name: payments-api
   namespace: novaledger
 spec:
-  replicas: 1
+  replicas: 2   #al menos 2 para alta disponibilidad
   selector:
     matchLabels:
       app: payments-api
@@ -15,15 +15,33 @@ spec:
     spec:
       containers:
         - name: api
-          image: ghcr.io/example/payments-api:latest
-          env:
-            - name: DB_PASSWORD
-              value: "plaintext"
+          image: ghcr.io/example/payments-api:1.0.0   #tag fijo, latest no es recomendable
           ports:
             - containerPort: 8080
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: payments-api-secret  
+                  key: db-password       #no mas plaintext en el YAML
+          resources:
+            requests:
+              cpu: "100m"    #lo minimo que garantiza el scheduler
+              memory: "128Mi"
+            limits:
+              cpu: "500m"    #echo maximo
+              memory: "256Mi"    #si supera esto, OOMKill — predecible y controlado
           readinessProbe:
             httpGet:
               path: /health
               port: 8080
-            initialDelaySeconds: 2
-            periodSeconds: 2
+            initialDelaySeconds: 10   #tiempo real para que la app arranque
+            periodSeconds: 10       #revisión cada 10s, no cada 2s
+            failureThreshold: 3       #3 fallos antes de sacarla del balanceo
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15  #más tiempo que readiness — no matar lo que está arrancando
+            periodSeconds: 15
+            failureThreshold: 3
