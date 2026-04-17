@@ -1,17 +1,68 @@
 name: aws-track
+
 on:
   push:
-    branches: ["**"]
-permissions: write-all
+    branches: ["main"]   #solo main dispara deploy
+  pull_request:
+    branches: ["main"]   #PRs solo corren plan, nunca apply
+
+#permisos mínimos necesarios
+
+permissions:
+  contents: read
+  id-token: write        #solo para autenticacion con AWS via OIDC
+
 jobs:
-  build-and-deploy:
+
+  #job 1 Valida Terraform
+  terraform-plan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Terraform apply
+
+      - name: Terraform init
         run: |
           cd tracks/aws/iac/terraform
           terraform init
+
+      - name: Terraform plan
+        run: |
+          cd tracks/aws/iac/terraform
+          terraform plan -out=tfplan
+        #un humano lo revisa antes del apply
+
+
+  #job 2 solo en push a main, después del plan
+  terraform-apply:
+    runs-on: ubuntu-latest
+    needs: terraform-plan   #solo corre si el plan pasó
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production    #requiere aprobacion 100% manual en github
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Terraform init
+        run: |
+          cd tracks/aws/iac/terraform
+          terraform init
+
+      - name: Terraform apply
+        run: |
+          cd tracks/aws/iac/terraform
           terraform apply -auto-approve
-      - name: Deploy k8s
+          # En producción real se usaría el tfplan guardado, no auto-approve
+
+  #job 3 Deploy a Kubernetes
+  deploy-k8s:
+    runs-on: ubuntu-latest
+    needs: terraform-apply
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy payments-api
         run: kubectl apply -f tracks/aws/k8s/deployment-api.yaml
+
+      - name: Verificar rollout
+        run: kubectl rollout status deployment/payments-api -n novaledger --timeout=120s
+        #en caso de que el deploy falle, este paso lo detecta y el pipeline falla con evidencia
